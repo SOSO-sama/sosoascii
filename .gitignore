@@ -1,0 +1,12 @@
+# 编译产物
+/sosoascii
+/main
+/a.out
+*.o
+*.dSYM/
+
+# VS Code 本地配置
+.vscode/
+
+# macOS 系统文件
+.DS_Store
