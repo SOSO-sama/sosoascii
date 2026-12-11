@@ -19,6 +19,7 @@ int main(){
 
     if (image == nullptr){
         std::cout<<"Failed to load image\n";
+        stbi_image_free(image);
         return 1;
     }
     
@@ -29,24 +30,49 @@ int main(){
     std::string chars="@%#*+=-:. ";
 
     int target_width = 100;
-    int target_height = (double)height/width*target_width;
 
+    if (width < 100) {
+        std::cout << "Image width must be at least 100 pixels.\n";
+        stbi_image_free(image);
+        return 1;
+    }
+
+    double aspect_ratio = 0.5;//终端字符宽度与高度的比值
+
+    int target_height = (double)height/width*target_width*aspect_ratio;
+    if (target_height<1){
+        target_height=1;
+    }
     double step_y = (double)height / target_height;
     double step_x = (double)width / target_width;
 
     for (int y = 0; y < target_height; y++) {
         for (int x = 0; x < target_width; x++) {
             
-            int source_x = x * step_x;//原图像素的横坐标
-            int source_y = y * step_y;
-            
-            int index = (source_y * width + source_x) * 3;
-            int r = image[index];
-            int g = image[index+1];
-            int b = image[index+2];
-            int gray = 0.299 * r + 0.587 * g + 0.114 * b;//常用灰度加权公式
+            int start_x = (long long)x* width/target_width;
+            int end_x = (long long)(x+1)*width/target_width;
 
-            int char_index = gray*9/255;
+            int start_y = (long long)y* height/target_height;
+            int end_y = (long long)(y+1)*height/target_height;
+            
+            int sum = 0;
+
+            for (int sy = start_y;sy<end_y;sy++){
+                for (int sx = start_x;sx<end_x;sx++){
+                    int index = (sy * width + sx)*3;
+                    int r = image [index];
+                    int g = image[index+1];
+                    int b = image [index+2];
+                    int gray = 0.299 * r + 0.587 * g + 0.114 * b;
+                    sum =sum + gray;
+                }
+            }
+
+            int count = (end_y-start_y)*(end_x-start_x);
+
+            int average = sum/count;
+
+            int char_index = average*9/255;
             char pixel = chars[char_index];
             std::cout<<pixel;
         }
