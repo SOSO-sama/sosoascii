@@ -66,7 +66,21 @@ int main() {
     std::string chars = "@%#*+=-:. ";
 
     // 设置目标字符画宽度
-    int target_width = 100;
+    int target_width ;
+    std::cout<<"input the target_width:";
+    std::cin>>target_width;
+    if(std::cin.fail()){//会返回一个bool来检测数据流失败还是成功，它是判断数据是否输入失败
+        //如果是数字则成功，所以是false
+        std::cout<<"invalid input. \n";
+        stbi_image_free(image);
+        return 1;
+    }
+    if (target_width<=0){
+        std::cout<<"Error: Target width must be greater than 0.\n";
+        stbi_image_free(image);
+        return 1;
+    }
+
 
     // 防止目标宽度超过原始图片宽度
     if (width < target_width) {
