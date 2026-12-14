@@ -10,3 +10,6 @@
 
 # macOS 系统文件
 .DS_Store
+
+#生成文件
+.txt
