@@ -2,8 +2,7 @@
 #include <string>    // 字符串类型
 #include <vector>    // 动态数组
 #include <fstream>   // 文件输入与输出
-#include <limits>    // 获取数值类型的范围信息
-#include <cstdio>    // 文件删除操作 remove()
+#include <limits>    // 数值类型的范围信息
 
 // 启用 stb_image 库的具体实现
 #define STB_IMAGE_IMPLEMENTATION
@@ -15,24 +14,27 @@ int main() {
     // 1. 读取用户输入
     // ==============================
 
-    // 保存用户输入的图片路径
+    // 保存原始图片路径
     std::string path;
 
     std::cout << "Enter image path: ";
     std::getline(std::cin, path);
 
-    // 用于接收原始图片的信息
+    // 保存原始图片信息
     int width;
     int height;
     int channels;
 
-    // 初始化整张图片的平均灰度极值
+    // 初始化灰度极值
     int min_gray = 255;
     int max_gray = 0;
 
     // 保存所有区域的平均灰度
-    // 定义在循环外部，避免每次循环重新创建
     std::vector<int> grays;
+
+    // 保存完整的 ASCII 字符画
+    // 字符画先存储在内存中，而不是直接写入文件
+    std::string ascii_art;
 
 
     // ==============================
@@ -40,8 +42,7 @@ int main() {
     // ==============================
 
     // 强制将图片解码为 RGB 三通道格式
-    // channels 保存的是原始图片的通道数量
-    // image 保存解码后图片数据的起始内存地址
+    // image 保存图片数据的起始内存地址
     unsigned char* image = stbi_load(
         path.c_str(),
         &width,
@@ -50,8 +51,7 @@ int main() {
         3
     );
 
-    // 判断图片是否读取成功
-    // nullptr 表示没有获得有效的图片内存地址
+    // 检测图片是否读取成功
     if (image == nullptr) {
         std::cout << "Failed to load image.\n";
         return 1;
@@ -70,29 +70,24 @@ int main() {
     // ASCII 字符按照预设密度从高到低排列
     std::string chars = "@%#*+=-:. ";
 
-    // 定义目标字符画宽度
+    // 保存用户指定的字符画宽度
     int target_width;
 
-    // 接收用户输入的目标宽度
     std::cout << "Enter target width: ";
     std::cin >> target_width;
 
-    // 检测输入流是否处于失败状态
-    // fail() 返回 bool 类型
-    // true：输入流处于失败状态
-    // false：输入流没有处于失败状态
+    // 检测用户输入是否失败
     if (std::cin.fail()) {
+
         std::cout << "Invalid input.\n";
 
-        // 释放之前分配的图片内存
         stbi_image_free(image);
-
-        // 异常结束程序
         return 1;
     }
 
     // 防止目标宽度小于或等于 0
     if (target_width <= 0) {
+
         std::cout
             << "Error: Target width must be greater than 0.\n";
 
@@ -102,6 +97,7 @@ int main() {
 
     // 防止目标宽度超过原始图片宽度
     if (width < target_width) {
+
         std::cout << "Image width must be at least "
                   << target_width << " pixels.\n";
 
@@ -109,11 +105,11 @@ int main() {
         return 1;
     }
 
-    // 终端字符宽度与高度的近似比值
+    // 终端字符宽高比例补偿
     double aspect_ratio = 0.5;
 
-    // 根据原始图片比例计算目标字符画高度
-    // 转换为 double，避免整数除法提前丢失小数
+    // 根据原始图片比例计算目标高度
+    // 转换为 double，防止整数除法丢失小数
     int target_height =
         (double)height / width
         * target_width
@@ -129,21 +125,20 @@ int main() {
     // 4. 区域平均采样算法
     // ==============================
 
-    // 第一层循环：遍历字符画的纵坐标
+    // 第一层循环：遍历字符画纵坐标
     for (int y = 0; y < target_height; y++) {
 
-        // 第二层循环：遍历字符画的横坐标
+        // 第二层循环：遍历字符画横坐标
         for (int x = 0; x < target_width; x++) {
 
-            // 计算当前区域在原始图片中的横向边界
-            // 使用 long long 降低整数乘法溢出的风险
+            // 计算原始图片中的横向区域边界
             int start_x =
                 (long long)x * width / target_width;
 
             int end_x =
                 (long long)(x + 1) * width / target_width;
 
-            // 计算当前区域在原始图片中的纵向边界
+            // 计算原始图片中的纵向区域边界
             int start_y =
                 (long long)y * height / target_height;
 
@@ -151,17 +146,16 @@ int main() {
                 (long long)(y + 1) * height / target_height;
 
             // 当前区域的灰度累加器
-            // 每处理一个新的区域，重新初始化为 0
+            // 每处理一个新区域，重新初始化为 0
             long long sum = 0;
 
-            // 第三层循环：遍历区域内部的纵坐标
+            // 第三层循环：遍历区域内部纵坐标
             for (int sy = start_y; sy < end_y; sy++) {
 
-                // 第四层循环：遍历区域内部的横坐标
+                // 第四层循环：遍历区域内部横坐标
                 for (int sx = start_x; sx < end_x; sx++) {
 
-                    // 将二维像素坐标转换为一维 RGB 索引
-                    // 每个像素包含 R、G、B 三个数值
+                    // 将二维坐标转换为一维 RGB 索引
                     long long index =
                         ((long long)sy * width + sx) * 3;
 
@@ -170,12 +164,13 @@ int main() {
                     int g = image[index + 1];
                     int b = image[index + 2];
 
-                    // 使用加权公式将 RGB 转换为灰度
-                    int gray = 0.299 * r
-                             + 0.587 * g
-                             + 0.114 * b;
+                    // RGB 加权灰度转换
+                    int gray =
+                        0.299 * r
+                        + 0.587 * g
+                        + 0.114 * b;
 
-                    // 累加当前区域内的灰度值
+                    // 累加当前区域的灰度
                     sum = sum + gray;
                 }
             }
@@ -188,32 +183,25 @@ int main() {
             // 计算当前区域的平均灰度
             int average = sum / count;
 
-            // 将平均灰度复制到动态数组末尾
-            // 相当于 Python 的 grays.append(average)
+            // 将平均灰度追加到动态数组
             grays.push_back(average);
         }
     }
-
-    // 四层循环全部结束
-    // grays 中已经按照从左到右、从上到下的顺序
-    // 保存了所有区域的平均灰度
 
 
     // ==============================
     // 5. 寻找最大灰度与最小灰度
     // ==============================
 
-    // 范围 for 循环
-    // 相当于 Python 的 for gray in grays:
+    // 遍历所有区域的平均灰度
     for (int gray : grays) {
 
-        // 如果当前灰度更小，则更新最小值
+        // 更新最小灰度
         if (gray < min_gray) {
             min_gray = gray;
         }
 
-        // 如果当前灰度更大，则更新最大值
-        // 使用两个独立的 if，分别判断最大值和最小值
+        // 更新最大灰度
         if (gray > max_gray) {
             max_gray = gray;
         }
@@ -226,10 +214,7 @@ int main() {
 
     std::cout << "Target width: " << target_width << "\n";
     std::cout << "Target height: " << target_height << "\n";
-
-    // size() 相当于 Python 的 len()
     std::cout << "Total regions: " << grays.size() << "\n";
-
     std::cout << "Min gray: " << min_gray << "\n";
     std::cout << "Max gray: " << max_gray << "\n";
 
@@ -242,31 +227,24 @@ int main() {
     int target_min_gray = 0;
     int target_max_gray = 255;
 
-    // 创建动态数组，保存拉伸后的灰度
+    // 保存对比度拉伸后的灰度
     std::vector<int> scaled_grays;
 
-    // 遍历原始平均灰度数组
     for (int gray : grays) {
 
         // 如果最大灰度等于最小灰度，
-        // 说明所有采样区域的平均灰度相同
+        // 保留原始灰度，避免除以零
         if (min_gray == max_gray) {
 
-            // 保留原始灰度，防止除以零
             int scaled_gray = gray;
 
-            // 保存灰度
             scaled_grays.push_back(scaled_gray);
         }
 
         else {
 
             // 线性对比度拉伸
-            // 将原始灰度范围映射到目标灰度范围
             // 原理类似 Max/MSP 中的 scale 对象
-            //
-            // 先进行乘法，再进行除法，
-            // 避免整数除法提前丢失精度
             int scaled_gray =
                 (gray - min_gray)
                 * (target_max_gray - target_min_gray)
@@ -280,66 +258,16 @@ int main() {
 
 
     // ==============================
-    // 8. 创建并打开输出文件
+    // 8. ASCII 字符映射与内存存储
     // ==============================
 
-    // 定义字符串，保存用户指定的文件路径
-    std::string output_path;
-
-    // 清理 std::cin >> target_width 之后
-    // 输入流中残留的字符
-    //
-    // numeric_limits<streamsize>::max()
-    // 表示 streamsize 类型能够表示的最大值
-    //
-    // ignore() 丢弃当前输入行剩余的字符，
-    // 直到遇到换行符，并将换行符一起丢弃
-    std::cin.ignore(
-        std::numeric_limits<std::streamsize>::max(),
-        '\n'
-    );
-
-    // 提示用户输入文件保存路径
-    std::cout << "Enter save path: ";
-
-    // 读取完整的一行字符串
-    // 支持包含空格的文件路径
-    std::getline(std::cin, output_path);
-
-    // 根据用户指定的路径创建文件输出流
-    //
-    // std::ofstream 是标准库提供的文件输出流类型
-    // file 是我们自己命名的文件输出流对象
-    //
-    // 如果文件不存在，则尝试创建文件
-    // 如果文件已经存在，默认清空原有内容
-    std::ofstream file(output_path);
-
-    // 检测文件是否打开失败
-    if (file.fail()) {
-
-        std::cout << "Failed to open output file.\n";
-
-        // 释放图片内存
-        stbi_image_free(image);
-
-        // 异常结束程序
-        return 1;
-    }
-
-
-    // ==============================
-    // 9. ASCII 字符映射与文件写入
-    // ==============================
-
-    // 记录已经输出的字符数量
-    // 定义在循环外部，保证计数能够持续累加
+    // 记录已经生成的字符数量
     long long char_count = 0;
 
-    // 在统计信息和字符画之间添加空行
+    // 在统计信息与字符画之间添加空行
     std::cout << "\n";
 
-    // 遍历对比度拉伸后的灰度数组
+    // 遍历对比度拉伸后的灰度
     for (int scaled_gray : scaled_grays) {
 
         // 将灰度范围 0～255 映射到字符索引 0～9
@@ -351,126 +279,165 @@ int main() {
         // 将当前字符输出到终端
         std::cout << pixel;
 
-        // 将当前字符写入用户指定的输出文件
-        file << pixel;
+        // 将当前字符追加到字符串
+        // 此时只修改内存，不创建磁盘文件
+        ascii_art.push_back(pixel);
 
-        // 更新已经输出的字符数量
+        // 更新字符数量
         char_count++;
 
-        // 当字符数量是目标宽度的整数倍时换行
-        // % 是取余运算符
+        // 判断当前行是否已经输出完成
         if (char_count % target_width == 0) {
 
             // 终端换行
             std::cout << "\n";
 
-            // 文件换行
-            file << "\n";
+            // 在字符串中追加换行符
+            ascii_art.push_back('\n');
         }
     }
 
+    // 循环结束后：
+    // ascii_art 已经保存完整的字符画，
+    // 包括所有 ASCII 字符和换行符。
+
 
     // ==============================
-    // 10. 关闭文件与检测写入状态
+    // 9. 释放原始图片内存
     // ==============================
 
-    // 尝试将缓冲区中剩余的数据写出，
-    // 然后关闭文件输出流
-    file.close();
+    // 图像处理已经全部完成，
+    // 后续保存文件不再需要原始 RGB 数据
+    stbi_image_free(image);
 
-    // 检测文件写入或关闭过程中是否发生错误
-    //
-    // 即使文件已经关闭，file 对象仍然存在，
-    // 因此仍然可以调用 fail() 成员函数
-    if (file.fail()) {
+    // 将指针设置为空，避免误用已经释放的内存
+    image = nullptr;
 
-        std::cout << "Failed to write output file.\n";
 
-        // 释放图片内存
-        stbi_image_free(image);
+    // ==============================
+    // 10. 询问用户是否保存文件
+    // ==============================
 
-        // 异常结束程序
+    // 清理之前使用 cin >> target_width
+    // 后残留在输入流中的字符和换行符
+    std::cin.ignore(
+        std::numeric_limits<std::streamsize>::max(),
+        '\n'
+    );
+
+    // 保存用户的选择
+    std::string select;
+
+    std::cout << "\nDo you want to save this file?\n";
+    std::cout << "yes or no: ";
+
+    std::getline(std::cin, select);
+
+    // 如果用户选择不保存
+    if (select == "no") {
+
+        std::cout << "File not saved.\n";
+
+        // 直接结束程序
+        // 因为没有创建文件，所以不需要删除文件
+        return 0;
+    }
+
+    // 如果用户输入的既不是 yes，也不是 no
+    if (select != "yes") {
+
+        std::cout << "Invalid selection. File not saved.\n";
+
         return 1;
     }
 
 
     // ==============================
-    // 11. 询问用户是否保留文件
+    // 11. 读取文件保存路径
     // ==============================
 
-    // 定义字符串，保存用户的选择
-    std::string select;
+    // 只有用户输入 yes，程序才会执行到这里
 
-    // 提示用户是否保留已经生成的文件
-    std::cout << "\nDo you want to keep this file?\n";
-    std::cout << "yes or no: ";
+    std::string output_path;
 
-    // 读取用户输入的完整字符串
-    std::getline(std::cin, select);
+    std::cout << "Enter save path: ";
 
-    // 如果用户选择 no，则删除文件
-    if (select == "no") {
+    // 读取完整路径，支持包含空格的文件名
+    std::getline(std::cin, output_path);
 
-        // std::remove() 是 <cstdio> 提供的函数
-        // 用于删除指定路径的文件
-        //
-        // output_path 是 std::string 类型
-        // c_str() 返回 C 风格字符串的指针
-        //
-        // remove() 返回 int 类型
-        // 0：删除成功
-        // 非 0：删除失败
-        int result = std::remove(output_path.c_str());
+    // 检测用户是否输入了空路径
+    // empty() 返回 bool 类型
+    // true：字符串为空
+    // false：字符串不为空
+    if (output_path.empty()) {
 
-        // 判断文件是否删除成功
-        if (result == 0) {
+        std::cout << "Error: Save path cannot be empty.\n";
 
-            std::cout << "File deleted successfully.\n";
-        }
-
-        else {
-
-            std::cout << "Failed to delete file.\n";
-
-            // 释放图片内存
-            stbi_image_free(image);
-
-            // 异常结束程序
-            return 1;
-        }
+        return 1;
     }
 
-    // 如果用户选择 yes，则保留文件
-    else if (select == "yes") {
+    // 防止用户直接输入与原始图片相同的路径
+    // 注意：这里只能检测两个路径字符串是否完全相同
+    if (output_path == path) {
 
-        std::cout << "File saved successfully.\n";
+        std::cout << "Error: Cannot overwrite the source image.\n";
 
-        // 输出文件保存路径
-        std::cout << "Save path: " << output_path << "\n";
-    }
-
-    // 如果用户输入其他内容，则默认保留文件
-    // 防止用户因为输入错误而意外删除文件
-    else {
-
-        std::cout << "Invalid selection. File kept.\n";
+        return 1;
     }
 
 
     // ==============================
-    // 12. 释放内存与结束程序
+    // 12. 创建并打开输出文件
     // ==============================
 
-    // 无论用户选择保留文件还是删除文件，
-    // 正常结束程序前都需要释放图片内存
-    stbi_image_free(image);
-
-    // grays 和 scaled_grays 是局部 vector 对象
-    // path、output_path 和 select 是局部 string 对象
+    // 用户已经确认保存，并输入了文件路径
+    // 此时才真正创建文件输出流
     //
-    // main 函数结束时，这些对象会自动销毁，
-    // 并释放它们管理的内存资源
+    // 注意：ofstream 默认会覆盖已经存在的同名文件
+    std::ofstream file(output_path);
 
-    // 正常结束程序
+    // 检测文件是否打开失败
+    if (file.fail()) {
+
+        std::cout << "Failed to open output file.\n";
+
+        return 1;
+    }
+
+
+    // ==============================
+    // 13. 将完整字符画写入文件
+    // ==============================
+
+    // ascii_art 已经包含完整的字符画
+    // 因此不需要再次使用循环逐个写入字符
+    file << ascii_art;
+
+    // 关闭文件输出流
+    // 尝试将缓冲区剩余的数据写入文件
+    file.close();
+
+    // 检测文件写入或关闭是否失败
+    if (file.fail()) {
+
+        std::cout << "Failed to write output file.\n";
+
+        return 1;
+    }
+
+    // 输出保存成功的信息
+    std::cout << "File saved successfully.\n";
+    std::cout << "Save path: " << output_path << "\n";
+
+
+    // ==============================
+    // 14. 正常结束程序
+    // ==============================
+
+    // 原始图片内存已经在第九部分释放
+    //
+    // vector、string 和 ofstream 都是局部对象，
+    // main 函数结束时会自动销毁
+
     return 0;
 }
