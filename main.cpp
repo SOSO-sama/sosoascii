@@ -3,6 +3,8 @@
 #include <vector>    // 动态数组
 #include <fstream>   // 文件输入与输出
 #include <limits>    // 数值类型的范围信息
+#include <filesystem>//检测文件是否存在，获取文件大小，创建目录
+
 
 // 启用 stb_image 库的具体实现
 #define STB_IMAGE_IMPLEMENTATION
@@ -364,7 +366,7 @@ int main() {
 
     // 读取完整路径，支持包含空格的文件名
     std::getline(std::cin, output_path);
-
+    
     // 检测用户是否输入了空路径
     // empty() 返回 bool 类型
     // true：字符串为空
@@ -375,6 +377,8 @@ int main() {
 
         return 1;
     }
+    
+
 
     // 防止用户直接输入与原始图片相同的路径
     // 注意：这里只能检测两个路径字符串是否完全相同
@@ -385,6 +389,11 @@ int main() {
         return 1;
     }
 
+    bool file_exists = std::filesystem::exists(output_path);
+    if (file_exists == true){
+        std::cout<< "Error: file already exists.\n";
+        return 1;
+    }
 
     // ==============================
     // 12. 创建并打开输出文件
