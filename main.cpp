@@ -18,6 +18,7 @@
 
 // 项目自定义模块
 #include "include/sampling.h"
+#include "include/contrast.h"
 
 
 // ============================================================
@@ -40,12 +41,6 @@ int main() {
     int width;
     int height;
     int channels;
-
-    // 初始化灰度极值
-    // 灰度值的有效范围为 0～255
-    int min_gray = 255;
-    int max_gray = 0;
-
 
     // 保存最终生成的完整 ASCII 字符画
     // 先将字符画存储在内存中，
@@ -175,14 +170,7 @@ int main() {
     target_width,
     target_height
     );
-    for(int gray :grays){
-        if(gray<min_gray)
-        min_gray = gray;
-    }
-    for(int gray :grays){
-        if(gray>max_gray)
-        max_gray = gray;
-    }
+
     // ========================================================
     // 6. 输出图片处理统计信息
     // ========================================================
@@ -190,8 +178,6 @@ int main() {
     std::cout << "Target width: " << target_width << "\n";
     std::cout << "Target height: " << target_height << "\n";
     std::cout << "Total regions: " << grays.size() << "\n";
-    std::cout << "Min gray: " << min_gray << "\n";
-    std::cout << "Max gray: " << max_gray << "\n";
 
 
     // ========================================================
@@ -199,78 +185,15 @@ int main() {
     // ========================================================
 
 
-    // 设置目标灰度范围
-    int target_min_gray = 0;
-    int target_max_gray = 255;
-
-    // 保存对比度拉伸后的灰度数据
-    std::vector<int> scaled_grays;
-
-    // 遍历所有区域平均灰度
-    for (int gray : grays) {
-
-        // ----------------------------------------------------
-        // 7.1 处理灰度完全相同的情况
-        // ----------------------------------------------------
-
-        // 如果最大灰度等于最小灰度，
-        // 说明所有采样区域的灰度相同。
-        //
-        // 此时无法进行正常的线性映射，
-        // 因为分母将变为 0。
-        //
-        // 因此直接保留原始灰度。
-
-        if (min_gray == max_gray) {
-
-            int scaled_gray = gray;
-
-            scaled_grays.push_back(scaled_gray);
-        }
-
-        // ----------------------------------------------------
-        // 7.2 正常执行线性对比度拉伸
-        // ----------------------------------------------------
-
-        else {
-
-            int scaled_gray =
-                (gray - min_gray)
-                * (target_max_gray - target_min_gray)
-                / (max_gray - min_gray)
-                + target_min_gray;
-
-            // 保存映射后的灰度值
-            scaled_grays.push_back(scaled_gray);
-        }
-    }
+    std::vector<int>scaled_grays=contrast(
+        grays
+    );
 
 
     // ========================================================
     // 8. ASCII 字符映射与内存存储
     // ========================================================
 
-    /*
-     * ASCII Character Mapping
-     *
-     * 将灰度值映射到字符表中的索引。
-     *
-     * 字符表：
-     * @ % # * + = - : . 空格
-     *
-     * 索引范围：0～9
-     * 灰度范围：0～255
-     *
-     * 映射公式：
-     *
-     * char_index = scaled_gray × 9 / 255
-     *
-     * 灰度 0   → 索引 0 → @
-     * 灰度 255 → 索引 9 → 空格
-     *
-     * TODO:
-     * 后续将本部分封装到 ascii.cpp。
-     */
 
     // 记录已经生成的字符数量
     long long char_count = 0;
