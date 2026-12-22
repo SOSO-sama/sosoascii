@@ -1,8 +1,4 @@
 
-// ============================================================
-// 0. 头文件与第三方库
-// ============================================================
-
 // C++ 标准库
 #include <iostream>      // 标准输入与输出
 #include <string>        // 字符串类型
@@ -20,6 +16,7 @@
 #include "include/sampling.h"
 #include "include/contrast.h"
 #include "include/ascii.h"
+#include "include/file.h"
 
 
 // ============================================================
@@ -33,10 +30,11 @@ int main() {
     // ========================================================
 
     // 保存原始图片的文件路径
-    std::string path;
-
+    std::string source_path;
+    std::string output_path;
     std::cout << "Enter image path: ";
-    std::getline(std::cin, path);
+
+    std::getline(std::cin, source_path);
 
     // 保存原始图片的尺寸和通道信息
     int width;
@@ -54,7 +52,7 @@ int main() {
 
 
     unsigned char* image = stbi_load(
-        path.c_str(),
+        source_path.c_str(),
         &width,
         &height,
         &channels,
@@ -187,10 +185,6 @@ int main() {
     image = nullptr;
 
 
-    // ========================================================
-    // 10. 询问用户是否保存字符画
-    // ========================================================
-
     /*
      * 前面使用了：
      *
@@ -206,7 +200,7 @@ int main() {
 
     std::cin.ignore(
         std::numeric_limits<std::streamsize>::max(),
-        '\n'
+        '\n'//不限制丢弃字符的数量，一直丢弃，直到遇到换行符或者输入结束。
     );
 
     // 保存用户的选择
@@ -215,177 +209,28 @@ int main() {
     std::cout << "\nDo you want to save this file?\n";
     std::cout << "yes or no: ";
 
-    std::getline(std::cin, select);
-
-    // --------------------------------------------------------
-    // 10.1 用户选择不保存
-    // --------------------------------------------------------
+    std::getline(std::cin,select);
 
     if (select == "no") {
-
-        std::cout << "File not saved.\n";
-
-        // 此时尚未创建任何输出文件，
-        // 因此不需要执行文件删除操作
-        return 0;
-    }
-
-    // --------------------------------------------------------
-    // 10.2 检测无效选择
-    // --------------------------------------------------------
+    std::cout << "File not saved.\n";
+    return 0;
+}
 
     if (select != "yes") {
-
-        std::cout << "Invalid selection. File not saved.\n";
-
+        std::cout << "Invalid selection.\n";
         return 1;
     }
-
-    // 只有用户输入 yes，
-    // 程序才会继续执行文件保存流程。
-
-
-    // ========================================================
-    // 11. 读取文件保存路径与安全检查
-    // ========================================================
-
-    /*
-     * 文件保存安全原则：
-     *
-     * 1. 用户确认后才创建文件。
-     * 2. 不允许使用空路径。
-     * 3. 不允许直接覆盖原始图片。
-     * 4. 检测目标路径是否已经存在。
-     *
-     * TODO:
-     * 后续将文件保存逻辑封装到 file.cpp。
-     */
-
-    // 保存用户指定的输出路径
-    std::string output_path;
-
+ 
     std::cout << "Enter save path: ";
-
-    // 使用 getline() 读取完整路径，
-    // 支持路径中包含空格
     std::getline(std::cin, output_path);
 
-
-    // --------------------------------------------------------
-    // 11.1 检测空路径
-    // --------------------------------------------------------
-
-    // empty() 返回 bool 类型：
-    //
-    // true：字符串为空
-    // false：字符串不为空
-
-    if (output_path.empty()) {
-
-        std::cout << "Error: Save path cannot be empty.\n";
-
-        return 1;
+    bool save_succes = save_ascii(ascii_art,
+        output_path,
+        source_path
+    );
+    if (save_succes == false){
+        return 1;//保存失败，记得判断函数返回值
     }
-
-
-    // --------------------------------------------------------
-    // 11.2 防止直接覆盖原始图片
-    // --------------------------------------------------------
-
-    // 比较输入路径和输出路径的字符串内容
-    //
-    // 注意：
-    // 字符串比较只能判断路径文本是否完全相同，
-    // 不能独立判断两个不同路径是否指向同一个文件。
-
-    if (output_path == path) {
-
-        std::cout
-            << "Error: Cannot overwrite the source image.\n";
-
-        return 1;
-    }
-
-
-    // --------------------------------------------------------
-    // 11.3 检测目标文件是否已经存在
-    // --------------------------------------------------------
-
-    // std::filesystem::exists()：
-    //
-    // true：目标路径存在
-    // false：目标路径不存在
-    //
-    // 该功能需要 C++17 或更高版本。
-
-    bool file_exists = std::filesystem::exists(output_path);
-
-    if (file_exists == true) {
-
-        std::cout << "Error: file already exists.\n";
-
-        return 1;
-    }
-
-    // 注意：
-    // 当前实现属于基础文件覆盖保护。
-    //
-    // 如果其他程序在检查完成后、文件打开前
-    // 创建了同名文件，仍然存在覆盖风险。
-    //
-    // 后续可以引入原子性的独占文件创建机制。
-
-
-    // ========================================================
-    // 12. 创建并打开输出文件
-    // ========================================================
-
-    /*
-     * std::ofstream：
-     * Output File Stream
-     *
-     * 用于将数据从程序写入磁盘文件。
-     *
-     * 注意：
-     * ofstream 默认可能清空已经存在的同名文件，
-     * 因此必须先执行前面的文件安全检查。
-     */
-
-    std::ofstream file(output_path);
-
-    // 检测文件是否成功打开
-    if (file.fail()) {
-
-        std::cout << "Failed to open output file.\n";
-
-        return 1;
-    }
-
-
-    // ========================================================
-    // 13. 写入完整 ASCII 字符画
-    // ========================================================
-
-    // ascii_art 已经保存完整的字符画，
-    // 因此不需要重新遍历字符数组
-    //
-    // 直接将整个字符串写入文件
-    file << ascii_art;
-
-    // 关闭文件输出流
-    //
-    // close() 会尝试将缓冲区中剩余的数据写入文件，
-    // 并释放文件流所使用的系统资源
-    file.close();
-
-    // 检查文件写入或关闭过程中是否发生错误
-    if (file.fail()) {
-
-        std::cout << "Failed to write output file.\n";
-
-        return 1;
-    }
-
     // 输出保存成功的信息
     std::cout << "File saved successfully.\n";
     std::cout << "Save path: " << output_path << "\n";
@@ -394,26 +239,5 @@ int main() {
     // ========================================================
     // 14. 正常结束程序
     // ========================================================
-
-    /*
-     * 内存与资源管理：
-     *
-     * image：
-     * 已经通过 stbi_image_free() 手动释放。
-     *
-     * grays、scaled_grays：
-     * vector 对象，离开作用域后自动销毁。
-     *
-     * path、ascii_art、output_path：
-     * string 对象，离开作用域后自动销毁。
-     *
-     * file：
-     * ofstream 对象，已经主动关闭。
-     *
-     * 程序退出状态：
-     * return 0：正常结束
-     * return 1：异常或错误结束
-     */
-
     return 0;
 }
