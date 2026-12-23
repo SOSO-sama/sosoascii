@@ -1,17 +1,19 @@
-
 # sosoascii
 
 > A lightweight, open-source, terminal-based ASCII art converter written in C++.
 
 ![Language](https://img.shields.io/badge/Language-C%2B%2B-blue)
 ![Standard](https://img.shields.io/badge/Standard-C%2B%2B17-purple)
+![Build](https://img.shields.io/badge/Build-CMake-064F8C)
 ![Status](https://img.shields.io/badge/Status-In%20Development-orange)
 
 ## Overview
 
-sosoascii is an open-source command-line tool that converts images into ASCII art using image processing algorithms.
+**sosoascii** is a lightweight, open-source command-line application that converts images into ASCII art using digital image processing algorithms.
 
-This project was created to explore C++ programming, digital image processing, memory management, modular software architecture, and terminal-based application development.
+The project is written in C++17 and organized into independent functional modules, with CMake providing a structured build system.
+
+This project was created to explore C++ programming, digital image processing, memory management, software architecture, and terminal-based application development.
 
 ## Features
 
@@ -24,18 +26,21 @@ This project was created to explore C++ programming, digital image processing, m
 - Automatic grayscale range detection
 - Linear contrast stretching
 - ASCII character mapping
-- Real-time terminal output
+- Terminal-based ASCII art preview
 - ASCII art export to text files
 - Basic file overwrite protection
 - Input validation and error handling
+- Modular C++ architecture
+- CMake build configuration
 
 ## Installation
 
 ### Requirements
 
-- C++17 or later
-- Clang or GCC
+- C++17-compatible compiler (Clang or GCC)
+- CMake 3.16 or later
 - Git
+- A supported build tool, such as Make or Ninja
 
 ### Clone the Repository
 
@@ -44,24 +49,54 @@ git clone https://github.com/SOSO-sama/sosoascii.git
 cd sosoascii
 ```
 
-### Build with Clang
+### Build with CMake
+
+Configure the project:
 
 ```bash
-clang++ -std=c++17 -Wall -Wextra main.cpp grayscale.cpp -o sosoascii
+cmake -S . -B build
 ```
 
-### Build with GCC
+Compile the project:
 
 ```bash
-g++ -std=c++17 -Wall -Wextra main.cpp grayscale.cpp -o sosoascii
+cmake --build build
+```
+
+Run the application:
+
+```bash
+./build/sosoascii
+```
+
+The commands above assume a Unix-like environment and a single-configuration build system.
+
+### Manual Compilation
+
+Alternatively, the project can be compiled directly using Clang:
+
+```bash
+clang++ -std=c++17 -Wall -Wextra main.cpp grayscale.cpp sampling.cpp contrast.cpp ascii.cpp file.cpp -o sosoascii
+```
+
+Or GCC:
+
+```bash
+g++ -std=c++17 -Wall -Wextra main.cpp grayscale.cpp sampling.cpp contrast.cpp ascii.cpp file.cpp -o sosoascii
+```
+
+Run the manually compiled executable:
+
+```bash
+./sosoascii
 ```
 
 ## Usage
 
-Run the program:
+Launch the application:
 
 ```bash
-./sosoascii
+./build/sosoascii
 ```
 
 Enter the path of your image:
@@ -76,11 +111,11 @@ Enter the desired ASCII art width:
 Enter target width: 100
 ```
 
-The program will process the image and display the generated ASCII art in the terminal.
+The program processes the image and displays the generated ASCII art in the terminal.
 
 ### Export ASCII Art
 
-After generating the ASCII art, the program will ask whether you want to save the result:
+After generating the ASCII art, the program asks whether you want to save the result:
 
 ```text
 Do you want to save this file?
@@ -104,7 +139,7 @@ The program performs basic safety checks before creating the output file, includ
 
 ## How It Works
 
-The image processing pipeline consists of the following stages:
+### Image Processing Pipeline
 
 ```text
 Original Image
@@ -142,41 +177,64 @@ Optional TXT Export
 Each RGB pixel is converted into a grayscale value using a weighted conversion formula:
 
 $$
-Gray = 0.299R + 0.587G + 0.114B
+G = 0.299R + 0.587G_{\mathrm{channel}} + 0.114B
 $$
+
+This weighted conversion approximates the relative contribution of red, green, and blue channels to perceived brightness.
 
 ### 2. Area-based Average Sampling
 
-The original image is divided into rectangular regions.
+The original image is divided into rectangular regions according to the target output dimensions.
 
 The average grayscale value of each region is calculated to represent a single ASCII character.
 
 $$
-G_{avg} = \frac{1}{N}\sum_{i=1}^{N}G_i
+G_{\mathrm{avg}} = \frac{1}{N}\sum_{i=1}^{N}G_i
 $$
 
-This method preserves more image information than selecting a single pixel from each region.
+Region boundaries are calculated using proportional integer coordinates:
+
+$$
+x_{\mathrm{start}} =
+\left\lfloor
+\frac{xW_{\mathrm{original}}}{W_{\mathrm{target}}}
+\right\rfloor
+$$
+
+$$
+x_{\mathrm{end}} =
+\left\lfloor
+\frac{(x+1)W_{\mathrm{original}}}{W_{\mathrm{target}}}
+\right\rfloor
+$$
+
+The same principle is applied to the vertical axis.
+
+Area-based averaging reduces the loss of regional brightness information compared with selecting a single pixel from each region.
 
 ### 3. Aspect Ratio Correction
 
 Terminal characters are generally taller than they are wide.
 
-An aspect ratio correction factor is used to reduce visual distortion.
+An empirical aspect ratio correction factor is used to reduce visual distortion.
 
 $$
-H_{target} =
-\frac{H_{original}}{W_{original}}
-\times W_{target}
+H_{\mathrm{target}} =
+\frac{H_{\mathrm{original}}}{W_{\mathrm{original}}}
+\times W_{\mathrm{target}}
 \times 0.5
 $$
+
+The calculated target height is converted to an integer and constrained to a minimum value of one.
 
 ### 4. Linear Contrast Stretching
 
 The grayscale values are mapped from their original range to the full range of 0–255.
 
 $$
-G_{scaled} =
-\frac{G-G_{min}}{G_{max}-G_{min}}
+G_{\mathrm{scaled}} =
+\frac{G-G_{\mathrm{min}}}
+{G_{\mathrm{max}}-G_{\mathrm{min}}}
 \times 255
 $$
 
@@ -190,11 +248,46 @@ The grayscale values are mapped to the following character set:
 @%#*+=-:. 
 ```
 
-Each character represents a different visual density.
+The characters are arranged approximately from higher to lower visual density, ending with a space character.
 
 $$
-Index = \left\lfloor\frac{G_{scaled}\times 9}{255}\right\rfloor
+Index =
+\left\lfloor
+\frac{G_{\mathrm{scaled}}\times 9}{255}
+\right\rfloor
 $$
+
+The resulting characters are assembled into a string, with newline characters inserted according to the target output width.
+
+## Software Architecture
+
+The application is organized into independent modules, each responsible for a specific stage of the processing pipeline.
+
+```text
+                  main.cpp
+                      |
+                      v
+               sampling.cpp
+                      |
+                      v
+              grayscale.cpp
+
+        Sampled Grayscale Values
+                      |
+                      v
+               contrast.cpp
+                      |
+                      v
+                 ascii.cpp
+                      |
+                      v
+                 ASCII Art
+                  /      \
+                 v        v
+              Terminal  file.cpp
+```
+
+This modular architecture separates image processing, ASCII generation, file operations, and user interaction.
 
 ## Project Structure
 
@@ -202,25 +295,44 @@ $$
 sosoascii/
 ├── include/
 │   ├── stb_image.h
-│   └── grayscale.h
+│   ├── grayscale.h
+│   ├── sampling.h
+│   ├── contrast.h
+│   ├── ascii.h
+│   └── file.h
 ├── main.cpp
 ├── grayscale.cpp
+├── sampling.cpp
+├── contrast.cpp
+├── ascii.cpp
+├── file.cpp
+├── CMakeLists.txt
+├── .gitignore
 └── README.md
 ```
 
-| File | Description |
-| --- | --- |
-| main.cpp | Main program and processing workflow |
-| grayscale.h | Grayscale conversion function declarations |
-| grayscale.cpp | Grayscale conversion implementation |
-| stb_image.h | Third-party image decoding library |
+The `build/` directory is generated locally by CMake and is not part of the source code structure.
 
-The project is currently transitioning from a single-file implementation to a modular C++ architecture.
+### Module Responsibilities
+
+| Module | Responsibility |
+| --- | --- |
+| `main.cpp` | User interaction and application workflow |
+| `grayscale.cpp` | RGB to grayscale conversion |
+| `sampling.cpp` | Area-based average sampling |
+| `contrast.cpp` | Grayscale range detection and contrast stretching |
+| `ascii.cpp` | ASCII character mapping and string generation |
+| `file.cpp` | Text file export and basic overwrite protection |
+| `include/` | Function declarations and third-party headers |
+| `CMakeLists.txt` | Project configuration and build management |
 
 ## Dependencies
 
 - C++17 Standard Library
-- [stb_image](https://github.com/nothings/stb)
+- [stb_image](https://github.com/nothings/stb) — image loading and decoding
+- [CMake](https://cmake.org/) — build system configuration
+
+The application does not require a graphical user interface or an external image processing framework.
 
 ## Roadmap
 
@@ -235,21 +347,24 @@ The project is currently transitioning from a single-file implementation to a mo
 - [x] Linear contrast stretching
 - [x] ASCII character mapping
 - [x] Terminal preview
-- [x] Export ASCII art to text files
+- [x] ASCII art export to text files
 - [x] Basic file overwrite protection
 
 ### Software Architecture
 
 - [x] Function encapsulation
-- [x] Grayscale conversion module
 - [x] Multi-file compilation
-- [ ] Image sampling module
-- [ ] Contrast processing module
-- [ ] ASCII rendering module
-- [ ] File export module
-- [ ] Improved resource management
-- [ ] CMake build system
+- [x] Grayscale conversion module
+- [x] Image sampling module
+- [x] Contrast processing module
+- [x] ASCII rendering module
+- [x] File export module
+- [x] Initial CMake build configuration
+- [ ] Improved resource management (RAII)
+- [ ] Cross-platform build verification
 - [ ] Automated testing
+- [ ] Continuous integration
+- [ ] Release packaging
 
 ### Future Features
 
@@ -266,9 +381,11 @@ The project is currently transitioning from a single-file implementation to a mo
 
 ## Development Status
 
-This project is under active development.
+The initial core implementation and modular architecture are in place.
 
-The current development focus is modular software architecture, code readability, maintainability, and image processing algorithms.
+The project will continue to evolve gradually, with future development focusing on image processing algorithms, software architecture, performance, portability, and usability.
+
+sosoascii serves as both a practical terminal utility and an ongoing exploration of modern C++ software development.
 
 ## Author
 

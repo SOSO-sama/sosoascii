@@ -1,0 +1,1 @@
+/usr/bin/c++  -arch arm64 -Wl,-search_paths_first -Wl,-headerpad_max_install_names CMakeFiles/sosoascii.dir/main.cpp.o CMakeFiles/sosoascii.dir/grayscale.cpp.o CMakeFiles/sosoascii.dir/sampling.cpp.o CMakeFiles/sosoascii.dir/contrast.cpp.o CMakeFiles/sosoascii.dir/ascii.cpp.o CMakeFiles/sosoascii.dir/file.cpp.o -o sosoascii
